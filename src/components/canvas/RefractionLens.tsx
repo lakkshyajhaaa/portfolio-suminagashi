@@ -4,13 +4,9 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { MeshTransmissionMaterial, Float } from "@react-three/drei";
 import * as THREE from "three";
-import { usePathname } from "next/navigation";
-import { useHandTracking } from "@/lib/HandTrackingContext";
 
 export default function RefractionLens() {
   const meshRef = useRef<THREE.Mesh>(null);
-  const pathname = usePathname();
-  const { getHandPosition } = useHandTracking();
 
   useFrame((state, delta) => {
     if (!meshRef.current) return;
@@ -24,22 +20,6 @@ export default function RefractionLens() {
 
     // Smoothly glide to the target position
     meshRef.current.position.x = THREE.MathUtils.lerp(meshRef.current.position.x, targetX, 0.05);
-
-    // Physics Interaction: If the hand tracking cursor touches the lens, violently spin it!
-    const hand = getHandPosition();
-    if (hand) {
-       const hX = hand.x * (state.viewport.width / 2);
-       const hY = hand.y * (state.viewport.height / 2);
-       const lX = meshRef.current.position.x;
-       const lY = meshRef.current.position.y;
-       
-       const dist = Math.hypot(hX - lX, hY - lY);
-       if (dist < 3.0) { // If hand is near the massive prism
-          // Inject rotational momentum
-          meshRef.current.rotation.x -= (hand.y * delta * 5);
-          meshRef.current.rotation.y += (hand.x * delta * 5);
-       }
-    }
   });
 
   return (

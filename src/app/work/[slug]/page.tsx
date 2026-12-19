@@ -31,7 +31,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     <main className="flex min-h-screen flex-col p-8 md:p-24 bg-transparent overflow-x-hidden">
       
       {/* Back Button */}
-      <Link href="/work" className="absolute top-[120px] left-6 md:top-24 md:left-32 z-50 pointer-events-auto mix-blend-difference group flex items-center gap-4">
+      <Link href="/#work" className="absolute top-[120px] left-6 md:top-24 md:left-32 z-50 pointer-events-auto mix-blend-difference group flex items-center gap-4">
         <span className="font-sans text-[10px] tracking-[0.4em] font-bold text-white uppercase opacity-50 group-hover:opacity-100 group-hover:-translate-x-2 transition-all">
           ← BACK
         </span>
@@ -51,7 +51,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       <div className="mt-[45vh] md:mt-[60vh] w-full max-w-4xl mx-auto flex flex-col gap-16 pointer-events-auto z-10 pb-32 px-6">
         
         {/* Specs Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 border-t border-white/20 pt-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 border-t border-white/20 pt-8 mix-blend-difference">
           <div className="flex flex-col gap-2">
             <span className="font-sans text-[8px] tracking-[0.3em] font-bold text-white/50 uppercase">ROLE</span>
             <span className="font-sans text-xs tracking-wider text-white uppercase">{project.role || "N/A"}</span>
@@ -79,7 +79,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
 
         {/* Next Project Hint */}
         <div className="w-full flex justify-end mt-16 border-b border-white/20 pb-4">
-          <Link href="/work" className="font-sans text-[10px] tracking-[0.4em] font-bold text-white uppercase hover:text-[#ff5500] transition-colors">
+          <Link href="/#work" className="font-sans text-[10px] tracking-[0.4em] font-bold text-white uppercase hover:text-[#ff5500] transition-colors">
             BACK TO WORK //
           </Link>
         </div>

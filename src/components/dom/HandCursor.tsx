@@ -4,290 +4,453 @@ import { useHandTracking } from "@/lib/HandTrackingContext";
 import { useEffect, useState, useRef } from "react";
 import { motion, useMotionValue, useAnimationFrame, AnimatePresence } from "framer-motion";
 
-export default function HandCursor() {
-  const { isCameraActive, toggleCamera, handPosition, getHandPosition, rawPosition, getRawPosition, isLoading, videoElement, isPinching } = useHandTracking();
-  const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
-  const [wasPinching, setWasPinching] = useState(false);
-  const pinchLockRef = useRef(false);
-  const videoContainerRef = useRef<HTMLDivElement>(null);
-  const hoveredElementRef = useRef<HTMLElement | null>(null);
-  const [showGuide, setShowGuide] = useState(false);
+const PIP_W = 128;
+const PIP_H = 96;
+const DWELL_MS = 3000;
 
-  // Allow pressing Escape to exit Gesture Mode
+export default function HandCursor() {
+  const {
+    isCameraActive,
+    toggleCamera,
+    getHandPosition,
+    getRawPosition,
+    getScrollDelta,
+    isTwoFingerScrolling,
+    isLoading,
+    isHandVisible,
+    videoElement,
+    isRightPinching,
+  } = useHandTracking();
+
+  const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
+  const [showGuide, setShowGuide] = useState(false);
+  const [showControlsMenu, setShowControlsMenu] = useState(false);
+  const [scrollZone, setScrollZone] = useState<"up" | "down" | null>(null);
+  const [dwellCount, setDwellCount] = useState<number | null>(null);
+
+  const scrollZoneRef = useRef<"up" | "down" | null>(null);
+  const dwellTargetRef = useRef<HTMLElement | null>(null);
+  const dwellStartRef = useRef<number | null>(null);
+  const dwellFiredRef = useRef<boolean>(false);
+  const dwellCountRef = useRef<number | null>(null);
+
+  const rightPinchLockRef = useRef(false);
+  const hoveredElementRef = useRef<HTMLElement | null>(null);
+  const pipVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const cursorX = useMotionValue(-1000);
+  const cursorY = useMotionValue(-1000);
+  const pipDotX = useMotionValue(-100);
+  const pipDotY = useMotionValue(-100);
+
+  const resetDwell = () => {
+    dwellTargetRef.current = null;
+    dwellStartRef.current = null;
+    dwellFiredRef.current = false;
+    if (dwellCountRef.current !== null) {
+      dwellCountRef.current = null;
+      setDwellCount(null);
+    }
+  };
+
+  // Escape exits Gesture Mode
   useEffect(() => {
     if (!isCameraActive) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        toggleCamera();
-      }
+      if (e.key === "Escape") toggleCamera();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isCameraActive, toggleCamera]);
 
-  // Trigger cinematic opening when camera finishes loading
+  // Brief control summary banner once camera is ready
   useEffect(() => {
     if (isCameraActive && !isLoading) {
       setShowGuide(true);
-      const timer = setTimeout(() => setShowGuide(false), 4000);
+      const timer = setTimeout(() => setShowGuide(false), 3200);
       return () => clearTimeout(timer);
-    } else {
-      setShowGuide(false);
     }
+    setShowGuide(false);
   }, [isCameraActive, isLoading]);
 
-  // High-performance motion values that bypass React re-renders
-  const cursorX = useMotionValue(-1000);
-  const cursorY = useMotionValue(-1000);
-  const videoX = useMotionValue(-100);
-  const videoY = useMotionValue(-100);
-
-  useAnimationFrame(() => {
-    if (!isCameraActive) return;
-    
-    const hand = getHandPosition();
-    if (hand && windowSize.width > 0) {
-      cursorX.set(((hand.x + 1) / 2) * windowSize.width);
-      cursorY.set(((-hand.y + 1) / 2) * windowSize.height);
-      
-      const pX = ((hand.x + 1) / 2) * windowSize.width;
-      const pY = ((-hand.y + 1) / 2) * windowSize.height;
-      
-      const clickables = Array.from(document.querySelectorAll('a, button, [role="button"]'));
-      let closestElement: HTMLElement | null = null;
-      let minDistance = Infinity;
-      const magnetRadius = windowSize.width * 0.15;
-      
-      for (const el of clickables) {
-         const rect = el.getBoundingClientRect();
-         if (rect.width === 0 || rect.height === 0) continue;
-         
-         const centerX = rect.left + rect.width / 2;
-         const centerY = rect.top + rect.height / 2;
-         const dist = Math.hypot(centerX - pX, centerY - pY);
-         
-         if (dist < minDistance && dist < magnetRadius) {
-            minDistance = dist;
-            closestElement = el as HTMLElement;
-         }
-      }
-      
-      const clickable = closestElement;
-      
-      if (clickable !== hoveredElementRef.current) {
-        if (hoveredElementRef.current) {
-          hoveredElementRef.current.style.transform = '';
-          hoveredElementRef.current.style.color = '';
-          hoveredElementRef.current.style.textShadow = '';
-        }
-        
-        if (clickable) {
-          clickable.style.transition = 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
-          clickable.style.transform = 'scale(1.08) translateY(-2px)';
-          clickable.style.color = '#ff5500';
-          clickable.style.textShadow = '0 0 15px rgba(255,85,0,0.8)';
-        }
-        hoveredElementRef.current = clickable;
-      }
-    }
-
-    if (getRawPosition) {
-      const raw = getRawPosition();
-      if (raw) {
-        videoX.set(((raw.x + 1) / 2) * 240);
-        videoY.set(((-raw.y + 1) / 2) * 180);
-      }
-    }
-  });
-
   useEffect(() => {
-    const handleResize = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
+    const handleResize = () =>
+      setWindowSize({ width: window.innerWidth, height: window.innerHeight });
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Handle Edge Scrolling
+  // Attach webcam stream to mirrored PIP preview
   useEffect(() => {
-    if (!isCameraActive) return;
-    
-    let animationFrameId: number;
-    
-    const scrollLoop = () => {
-      const currentPos = getHandPosition();
-      if (currentPos && window.innerHeight > 0 && !isPinching) {
-        const threshold = 0.65;
-        const maxScrollSpeed = 25;
+    if (!isCameraActive || isLoading || !pipVideoRef.current || !videoElement?.srcObject) {
+      return;
+    }
+    if (pipVideoRef.current.srcObject !== videoElement.srcObject) {
+      pipVideoRef.current.srcObject = videoElement.srcObject;
+      pipVideoRef.current.play().catch(() => {});
+    }
+  }, [isCameraActive, isLoading, videoElement]);
 
-        if (currentPos.y < -threshold) {
-          const intensity = (Math.abs(currentPos.y) - threshold) / (1 - threshold);
-          window.scrollBy({ top: maxScrollSpeed * Math.pow(intensity, 1.5) });
-        } else if (currentPos.y > threshold) {
-          const intensity = (currentPos.y - threshold) / (1 - threshold);
-          window.scrollBy({ top: -maxScrollSpeed * Math.pow(intensity, 1.5) });
+  // Clear hover outline & dwell timer when gesture mode turns off
+  useEffect(() => {
+    return () => {
+      if (hoveredElementRef.current) {
+        hoveredElementRef.current.style.outline = "";
+        hoveredElementRef.current.style.outlineOffset = "";
+        hoveredElementRef.current = null;
+      }
+      resetDwell();
+    };
+  }, [isCameraActive]);
+
+  // High-frequency loop: Move cursor, two-finger scroll, hover-to-select (3s dwell)
+  useAnimationFrame(() => {
+    if (!isCameraActive || windowSize.width === 0) return;
+
+    const hand = getHandPosition();
+
+    if (hand) {
+      const pX = ((hand.x + 1) / 2) * windowSize.width;
+      const pY = ((-hand.y + 1) / 2) * windowSize.height;
+      cursorX.set(pX);
+      cursorY.set(pY);
+
+      if (isTwoFingerScrolling) {
+        if (hoveredElementRef.current) {
+          hoveredElementRef.current.style.outline = "";
+          hoveredElementRef.current.style.outlineOffset = "";
+          hoveredElementRef.current = null;
+        }
+        resetDwell();
+
+        const edgeZone = 0.45;
+        let nextZone: "up" | "down" | null = null;
+
+        if (hand.y > edgeZone) {
+          const intensity = Math.min(1, (hand.y - edgeZone) / (1 - edgeZone));
+          window.scrollBy({ top: -(6 + intensity * 22), behavior: "instant" });
+          nextZone = "up";
+        } else if (hand.y < -edgeZone) {
+          const intensity = Math.min(1, (Math.abs(hand.y) - edgeZone) / (1 - edgeZone));
+          window.scrollBy({ top: 6 + intensity * 22, behavior: "instant" });
+          nextZone = "down";
+        } else {
+          const dy = getScrollDelta();
+          if (Math.abs(dy) > 0.0005) {
+            window.scrollBy({ top: dy * windowSize.height * 3.2, behavior: "instant" });
+          }
+        }
+
+        if (nextZone !== scrollZoneRef.current) {
+          scrollZoneRef.current = nextZone;
+          setScrollZone(nextZone);
+        }
+      } else {
+        if (scrollZoneRef.current !== null) {
+          scrollZoneRef.current = null;
+          setScrollZone(null);
+        }
+
+        // Precision hit-testing: prefer element directly under cursor, then tight 36px fallback
+        const pointEl = document.elementFromPoint(pX, pY) as HTMLElement | null;
+        let closestElement =
+          (pointEl?.closest("a, button, [role='button'], [role='switch']") as HTMLElement | null) ||
+          null;
+
+        if (!closestElement) {
+          const clickables = Array.from(
+            document.querySelectorAll<HTMLElement>("a, button, [role='button'], [role='switch']")
+          );
+          let minDist = Infinity;
+          const magnetRadius = 36;
+
+          for (const el of clickables) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) continue;
+            const dx = Math.max(rect.left - pX, 0, pX - rect.right);
+            const dy = Math.max(rect.top - pY, 0, pY - rect.bottom);
+            const dist = Math.hypot(dx, dy);
+            if (dist < minDist && dist < magnetRadius) {
+              minDist = dist;
+              closestElement = el;
+            }
+          }
+        }
+
+        if (closestElement !== hoveredElementRef.current) {
+          if (hoveredElementRef.current) {
+            hoveredElementRef.current.style.outline = "";
+            hoveredElementRef.current.style.outlineOffset = "";
+            // Trigger React onMouseLeave (uses bubbling mouseout)
+            hoveredElementRef.current.dispatchEvent(
+              new MouseEvent("mouseout", { bubbles: true, cancelable: true })
+            );
+          }
+          if (closestElement) {
+            closestElement.style.outline = "1.5px solid #ff5500";
+            closestElement.style.outlineOffset = "4px";
+            // Trigger React onMouseEnter (uses bubbling mouseover) so project hover previews appear
+            closestElement.dispatchEvent(
+              new MouseEvent("mouseover", { bubbles: true, cancelable: true })
+            );
+          }
+          hoveredElementRef.current = closestElement;
+        }
+
+        // Hover-to-select (3s dwell countdown: 3 -> 2 -> 1 -> click)
+        if (closestElement && !isRightPinching) {
+          if (dwellTargetRef.current !== closestElement) {
+            dwellTargetRef.current = closestElement;
+            dwellStartRef.current = performance.now();
+            dwellFiredRef.current = false;
+            dwellCountRef.current = 3;
+            setDwellCount(3);
+          } else if (!dwellFiredRef.current && dwellStartRef.current !== null) {
+            const elapsed = performance.now() - dwellStartRef.current;
+            const remaining = DWELL_MS - elapsed;
+            if (remaining <= 0) {
+              dwellFiredRef.current = true;
+              dwellCountRef.current = null;
+              setDwellCount(null);
+              closestElement.click();
+            } else {
+              const sec = Math.ceil(remaining / 1000);
+              if (sec !== dwellCountRef.current) {
+                dwellCountRef.current = sec;
+                setDwellCount(sec);
+              }
+            }
+          }
+        } else {
+          resetDwell();
         }
       }
-      animationFrameId = requestAnimationFrame(scrollLoop);
-    };
-
-    animationFrameId = requestAnimationFrame(scrollLoop);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [isCameraActive, getHandPosition, isPinching]);
-
-  // Handle Pinch-to-Click for both DOM and WebGL
-  useEffect(() => {
-    if (isPinching && !pinchLockRef.current && windowSize.width > 0 && handPosition) {
-       pinchLockRef.current = true; 
-       
-       if (hoveredElementRef.current) {
-          hoveredElementRef.current.style.transform = 'scale(0.92) translateY(2px)';
-          hoveredElementRef.current.click();
-       } else {
-         const pX = ((handPosition.x + 1) / 2) * windowSize.width;
-         const pY = ((-handPosition.y + 1) / 2) * windowSize.height;
-         const targetElement = document.elementFromPoint(pX, pY);
-         
-         if (targetElement) {
-            const pointerDown = new PointerEvent("pointerdown", { clientX: pX, clientY: pY, bubbles: true });
-            const pointerUp = new PointerEvent("pointerup", { clientX: pX, clientY: pY, bubbles: true });
-            targetElement.dispatchEvent(pointerDown);
-            setTimeout(() => targetElement.dispatchEvent(pointerUp), 50);
-         }
-       }
-    } else if (!isPinching) {
-       pinchLockRef.current = false;
+    } else {
+      if (scrollZoneRef.current !== null) {
+        scrollZoneRef.current = null;
+        setScrollZone(null);
+      }
+      resetDwell();
     }
-  }, [isPinching, handPosition, windowSize]);
+
+    const raw = getRawPosition();
+    if (raw) {
+      pipDotX.set(((raw.x + 1) / 2) * PIP_W);
+      pipDotY.set(((-raw.y + 1) / 2) * PIP_H);
+    }
+  });
+
+  // Right click (thumb + middle pinch -> open context menu)
+  useEffect(() => {
+    if (isRightPinching && !rightPinchLockRef.current && windowSize.width > 0) {
+      rightPinchLockRef.current = true;
+      const hand = getHandPosition();
+      if (!hand) return;
+
+      const pX = ((hand.x + 1) / 2) * windowSize.width;
+      const pY = ((-hand.y + 1) / 2) * windowSize.height;
+      const target = document.elementFromPoint(pX, pY) as HTMLElement | null;
+      if (target) {
+        const opts = {
+          clientX: pX,
+          clientY: pY,
+          button: 2,
+          buttons: 2,
+          bubbles: true,
+          cancelable: true,
+        };
+        target.dispatchEvent(new MouseEvent("contextmenu", opts));
+      }
+    } else if (!isRightPinching) {
+      rightPinchLockRef.current = false;
+    }
+  }, [isRightPinching, getHandPosition, windowSize]);
 
   if (!isCameraActive) return null;
 
   if (isLoading) {
     return (
-      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center border border-white/30 p-4 bg-[#09090b]/95 backdrop-blur-2xl shadow-2xl rounded">
-        <span className="font-sans text-[11px] tracking-[0.3em] font-bold text-[#ff5500] uppercase animate-pulse">
-          GESTURE CTL // INITIALIZING WEBCAM PIPELINE...
+      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[99] flex items-center justify-center border border-white/30 px-4 py-2.5 bg-[#09090b]/95 backdrop-blur-xl shadow-2xl">
+        <span className="font-mono text-[10px] tracking-[0.28em] font-bold text-[#ff5500] uppercase animate-pulse">
+          GESTURE // INITIALIZING CAMERA...
         </span>
       </div>
     );
   }
 
+  const pipStatus = !isHandVisible
+    ? "NO HAND"
+    : isTwoFingerScrolling
+    ? "SCROLL"
+    : isRightPinching
+    ? "RIGHT CLICK"
+    : dwellCount !== null
+    ? `SELECT ${dwellCount}...`
+    : "TRACKING";
+
   return (
     <>
-      {/* High-Contrast Accessible Exit Button */}
-      <div className="fixed top-4 right-4 z-[99] pointer-events-auto">
-        <button
-          type="button"
-          onClick={toggleCamera}
-          className="px-3.5 py-2 border border-white/40 bg-[#09090b]/95 text-white font-mono text-[10px] tracking-widest uppercase hover:bg-white hover:text-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5500] rounded shadow-2xl flex items-center gap-2"
-          title="Turn off gesture mode"
-        >
-          <span className="w-2 h-2 rounded-full bg-[#ff5500] animate-ping" />
-          <span>Exit Gesture Mode [ESC]</span>
-        </button>
+      {/* Controls Menu & Exit Gesture Mode */}
+      <div className="fixed top-4 right-4 z-[99] pointer-events-auto flex flex-col items-end gap-1.5">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowControlsMenu((open) => !open)}
+            className={`px-3 py-1.5 border font-mono text-[10px] tracking-widest uppercase transition-all cursor-pointer shadow-xl ${
+              showControlsMenu
+                ? "border-[#ff5500] bg-[#ff5500] text-black font-bold"
+                : "border-white/30 bg-[#09090b]/90 text-white hover:bg-white hover:text-black"
+            }`}
+            title="View gesture control mapping"
+          >
+            [ {showControlsMenu ? "CLOSE" : "CONTROLS"} ]
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleCamera}
+            className="px-3 py-1.5 border border-white/30 bg-[#09090b]/90 text-white font-mono text-[10px] tracking-widest uppercase hover:bg-white hover:text-black transition-all flex items-center gap-2 cursor-pointer shadow-xl"
+            title="Turn off gesture mode"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ff5500] animate-ping" />
+            <span>Exit Gesture [ESC]</span>
+          </button>
+        </div>
+
+        <AnimatePresence>
+          {showControlsMenu && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="w-80 border border-white/25 bg-[#09090b]/95 backdrop-blur-xl p-4 shadow-2xl font-sans text-xs text-white"
+            >
+              <div className="flex items-center justify-between border-b border-white/15 pb-2 mb-3 font-mono text-[9px] tracking-[0.28em] uppercase text-[#ff5500]">
+                <span>Gesture Controls</span>
+                <span className="text-white/50">4 Actions</span>
+              </div>
+              <div className="flex flex-col gap-2.5 text-[11px]">
+                <div className="grid grid-cols-[95px_1fr] gap-2 items-baseline">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-white/60">Move cursor</span>
+                  <span><strong className="text-white">Index finger up</strong> — follows fingertip</span>
+                </div>
+                <div className="grid grid-cols-[95px_1fr] gap-2 items-baseline">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-[#ff5500]">Select</span>
+                  <span><strong className="text-white">Hover 3s</strong> — countdown 3..2..1 clicks</span>
+                </div>
+                <div className="grid grid-cols-[95px_1fr] gap-2 items-baseline">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-[#67e8f9]">Scroll</span>
+                  <span><strong className="text-white">Index + middle up</strong> — move or hold edge</span>
+                </div>
+                <div className="grid grid-cols-[95px_1fr] gap-2 items-baseline">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-[#a78bfa]">Right click</span>
+                  <span><strong className="text-white">Thumb + middle pinch</strong> — context menu</span>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Cinematic Brutalist Guide */}
+      {/* Continuous Scroll Zone Edge Bars */}
+      {scrollZone === "up" && (
+        <div className="fixed top-0 inset-x-0 h-1.5 z-[90] bg-gradient-to-r from-transparent via-[#67e8f9] to-transparent pointer-events-none" />
+      )}
+      {scrollZone === "down" && (
+        <div className="fixed bottom-0 inset-x-0 h-1.5 z-[90] bg-gradient-to-r from-transparent via-[#67e8f9] to-transparent pointer-events-none" />
+      )}
+
+      {/* Brief Control Guide Banner */}
       <AnimatePresence>
         {showGuide && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.05 }}
-            transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-0 z-40 flex flex-col items-center justify-center text-center pointer-events-none bg-black/80 backdrop-blur-lg"
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[95] px-5 py-3 border border-white/25 bg-[#09090b]/90 backdrop-blur-xl pointer-events-none flex flex-col items-center gap-1.5 shadow-2xl"
           >
-            <span className="font-sans text-[22px] md:text-[36px] tracking-[0.5em] font-bold text-[#ff5500] uppercase mb-6 drop-shadow-[0_0_15px_rgba(255,85,0,0.6)]">
-              GESTURE MODE ACTIVE //
+            <span className="font-mono text-[10px] tracking-[0.35em] font-bold text-[#ff5500] uppercase">
+              GESTURE MODE ACTIVE
             </span>
-            <div className="flex gap-4 md:gap-8 font-sans text-xs md:text-sm tracking-[0.3em] font-bold text-white uppercase drop-shadow-[0_0_10px_rgba(255,255,255,0.6)]">
-              <span>[ Point to move ]</span>
-              <span className="text-[#67e8f9]">✦</span>
-              <span>[ Pinch to click ]</span>
-              <span className="text-[#67e8f9]">✦</span>
-              <span>[ Edges to scroll ]</span>
+            <div className="flex flex-wrap justify-center gap-3 font-mono text-[9px] tracking-[0.18em] text-white/85 uppercase">
+              <span>Index: Move</span>
+              <span className="text-white/30">·</span>
+              <span>Hover 3s: Select</span>
+              <span className="text-white/30">·</span>
+              <span>Index+Mid: Scroll</span>
+              <span className="text-white/30">·</span>
+              <span>Thumb+Mid: Right Click</span>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Hand Cursor Tracking Target */}
-      {handPosition && windowSize.width > 0 && (
+      {/* Mini Mirrored Webcam PIP Preview */}
+      <div
+        className="hidden sm:block fixed bottom-6 left-6 z-[90] border border-white/25 bg-black/80 overflow-hidden pointer-events-none shadow-2xl"
+        style={{ width: PIP_W, height: PIP_H }}
+      >
+        <video
+          ref={pipVideoRef}
+          playsInline
+          muted
+          autoPlay
+          className="w-full h-full object-cover opacity-55"
+          style={{ transform: "scaleX(-1)" }}
+        />
+        {isHandVisible && (
+          <motion.div
+            style={{ x: pipDotX, y: pipDotY }}
+            className={`absolute top-0 left-0 w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full shadow-lg ${
+              isTwoFingerScrolling
+                ? "bg-[#67e8f9]"
+                : isRightPinching
+                ? "bg-[#a78bfa]"
+                : "bg-[#ff5500]"
+            }`}
+          />
+        )}
+        <div className="absolute bottom-1 left-1.5 font-mono text-[8px] tracking-widest uppercase text-white/80">
+          {pipStatus}
+        </div>
+      </div>
+
+      {/* Precision Fingertip Reticle Cursor with 3..2..1 Dwell Countdown */}
+      {isHandVisible && windowSize.width > 0 && (
         <motion.div
-          className="fixed top-0 left-0 pointer-events-none z-50 flex items-center justify-center -translate-x-1/2 -translate-y-1/2 mix-blend-difference"
+          className="fixed top-0 left-0 pointer-events-none z-[98] -translate-x-1/2 -translate-y-1/2"
           style={{ x: cursorX, y: cursorY }}
-          animate={{ scale: isPinching ? 0.7 : 1 }}
-          transition={{ scale: { type: "spring", stiffness: 800, damping: 30 } }}
         >
-          {/* SVG Golden Snitch Cursor */}
-          <svg width="160" height="80" viewBox="0 0 160 80" style={{ overflow: "visible" }}>
-            <defs>
-              <radialGradient id="goldSphere" cx="30%" cy="30%" r="70%">
-                <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="15%" stopColor="#fef08a" />
-                <stop offset="40%" stopColor="#d97706" />
-                <stop offset="75%" stopColor="#78350f" />
-                <stop offset="100%" stopColor="#451a03" />
-              </radialGradient>
-              
-              <linearGradient id="wingGradLeft" x1="100%" y1="100%" x2="0%" y2="0%">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
-                <stop offset="45%" stopColor="#fef3c7" stopOpacity="0.6" />
-                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
-              </linearGradient>
-
-              <linearGradient id="wingGradRight" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
-                <stop offset="45%" stopColor="#fef3c7" stopOpacity="0.6" />
-                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
-              </linearGradient>
-
-              <filter id="snitchGlow" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur in="SourceGraphic" stdDeviation={isPinching ? "8" : "5"} result="blur1" />
-                <feGaussianBlur in="SourceGraphic" stdDeviation={isPinching ? "3" : "1.5"} result="blur2" />
-                <feMerge>
-                  <feMergeNode in="blur1" />
-                  <feMergeNode in="blur2" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
-
-            {/* Left Wing */}
-            <motion.g
-              style={{ originX: "80px", originY: "40px" }}
-              animate={{ 
-                rotateZ: isPinching ? 40 : [15, -25, 15],
-                scaleY: isPinching ? 0.3 : [1, 0.4, 1]
-              }}
-              transition={{ repeat: Infinity, duration: 0.06, ease: "linear" }}
-            >
-              <path d="M 68 40 C 40 15, 10 5, -10 20 C 15 35, 40 42, 68 40 Z" fill="url(#wingGradLeft)" filter="url(#snitchGlow)" />
-              <path d="M 65 42 C 35 30, 5 25, -5 35 C 20 45, 45 45, 65 42 Z" fill="url(#wingGradLeft)" opacity="0.6" />
-            </motion.g>
-
-            {/* Right Wing */}
-            <motion.g
-              style={{ originX: "80px", originY: "40px" }}
-              animate={{ 
-                rotateZ: isPinching ? -40 : [-15, 25, -15],
-                scaleY: isPinching ? 0.3 : [1, 0.4, 1]
-              }}
-              transition={{ repeat: Infinity, duration: 0.06, ease: "linear" }}
-            >
-              <path d="M 92 40 C 120 15, 150 5, 170 20 C 145 35, 120 42, 92 40 Z" fill="url(#wingGradRight)" filter="url(#snitchGlow)" />
-              <path d="M 95 42 C 125 30, 155 25, 165 35 C 140 45, 115 45, 95 42 Z" fill="url(#wingGradRight)" opacity="0.6" />
-            </motion.g>
-
-            {/* Golden Body */}
-            <circle cx="80" cy="40" r={isPinching ? "10" : "14"} fill="url(#goldSphere)" filter="url(#snitchGlow)" />
-            
-            {/* Engraved Body Swirls */}
-            <path d="M 70 35 Q 80 44 90 35" stroke="#451a03" strokeWidth="1" fill="none" opacity="0.8" />
-            <path d="M 68 40 Q 80 48 92 40" stroke="#451a03" strokeWidth="1.2" fill="none" opacity="0.8" />
-            <path d="M 72 45 Q 80 38 88 45" stroke="#451a03" strokeWidth="0.8" fill="none" opacity="0.6" />
-            <path d="M 70 36 Q 80 45 90 36" stroke="#ffffff" strokeWidth="0.5" fill="none" opacity="0.4" />
-            <path d="M 68 41 Q 80 49 92 41" stroke="#ffffff" strokeWidth="0.5" fill="none" opacity="0.4" />
-          </svg>
+          <div
+            className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-colors duration-100 ${
+              isTwoFingerScrolling
+                ? "border-[#67e8f9] bg-[#67e8f9]/20"
+                : isRightPinching
+                ? "border-[#a78bfa] bg-[#a78bfa]/25"
+                : dwellCount !== null
+                ? "border-[#ff5500] bg-[#ff5500]/25"
+                : "border-white/90 bg-white/5"
+            }`}
+          >
+            {isTwoFingerScrolling ? (
+              <span className="text-[#67e8f9] text-sm font-bold leading-none select-none">
+                ↕
+              </span>
+            ) : isRightPinching ? (
+              <span className="text-[#a78bfa] text-[9px] font-mono font-bold leading-none select-none">
+                R
+              </span>
+            ) : dwellCount !== null ? (
+              <span className="text-[#ff5500] text-sm font-mono font-extrabold leading-none select-none">
+                {dwellCount}
+              </span>
+            ) : (
+              <div className="w-2 h-2 rounded-full bg-white" />
+            )}
+          </div>
         </motion.div>
       )}
     </>

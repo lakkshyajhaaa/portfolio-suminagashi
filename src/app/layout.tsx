@@ -10,10 +10,12 @@ const geist = Geist({
 import Scene from "@/components/canvas/Scene";
 import { TransitionProvider } from "@/lib/TransitionContext";
 import { HandTrackingProvider } from "@/lib/HandTrackingContext";
+import { CursorShapeProvider } from "@/lib/CursorShapeContext";
 import Navigation from "@/components/dom/Navigation";
 import HandCursor from "@/components/dom/HandCursor";
 import InvertedCursorBox from "@/components/dom/InvertedCursorBox";
 import LoadingScreen from "@/components/dom/LoadingScreen";
+import FilmGrain from "@/components/dom/FilmGrain";
 
 export const metadata: Metadata = {
   title: "Lakkshya Jha | Portfolio",
@@ -32,14 +34,18 @@ export default function RootLayout({
     >
       <body id="root" className="min-h-full flex flex-col bg-transparent text-white font-sans selection:bg-white/20">
         <HandTrackingProvider>
-          <TransitionProvider>
-            <Scene />
-            <Navigation />
-            <HandCursor />
-            <InvertedCursorBox />
-            {children}
-            <LoadingScreen />
-          </TransitionProvider>
+          <CursorShapeProvider>
+            <TransitionProvider>
+              <Scene />
+              <div className="cinematic-film-overlay" aria-hidden="true" />
+              <FilmGrain />
+              <Navigation />
+              <HandCursor />
+              <InvertedCursorBox />
+              {children}
+              <LoadingScreen />
+            </TransitionProvider>
+          </CursorShapeProvider>
         </HandTrackingProvider>
       </body>
     </html>

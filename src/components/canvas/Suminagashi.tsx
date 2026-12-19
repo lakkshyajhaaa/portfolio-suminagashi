@@ -29,6 +29,8 @@ uniform vec2 uMouse;
 uniform vec2 uMouseDelta;
 uniform float uAbsorption; // 0.0 to 1.0
 uniform float uRebirth; // 0.0 to 1.0
+uniform float uTransitionPulse; // 0.0 to 1.0 peak at section intersection
+uniform float uTransitionProgress; // 0.0 to 1.0 expanding shockwave portal
 
 varying vec2 vUv;
 
@@ -196,32 +198,25 @@ void main() {
   
   // 2. The Suminagashi Distance Rings
   float d = length(m - vec2(0.5, 0.5));
-  float t = d * 15.0 - time * 0.65; // The continuous expanding field
+  float t = d * 15.0 - time * 0.65 - uTransitionPulse * 0.8; // The continuous expanding field
   
   // Create smooth undulating bands of ink
   float inkBands = sin(t + noiseVal * 4.0);
   
-  // Map colors smoothly to the Suminagashi bands (no harsh zebra lines!)
+  // Map colors smoothly to the Suminagashi bands
   vec3 colorA = mix(uColor1, uColor2, smoothstep(-1.0, 1.0, inkBands));
   vec3 colorB = mix(uColor3, uColor4, smoothstep(-1.0, 1.0, inkBands));
   vec3 baseColor = mix(colorA, colorB, noiseVal);
   
   // Create deep, moody shadows to compensate for the lost bright specular zones
-  // We calculate the slope of the physical waves to find the "valleys"
   float slope = cos(t + noiseVal * 4.0); 
   float shadow = pow(max(0.0, -slope * 0.8 + 0.2), 3.0);
-  if (abs(uBehavior - 2.0) < 0.1) {
-     shadow = 0.0; // Completely remove dark zones on the About page
-  }
   
-  // Soft valley shadows (subtle depth without crushing colors into black)
+  // Soft valley shadows
   vec3 finalColor = mix(baseColor, vec3(0.03), shadow * 0.22);
-  
-  // Full uniform canvas brightness: 100% luminous glow applied across the entire website by default (cursor spotlight removed)
   
   // Cinematic Film Grain
   float grain = fract(sin(dot(st, vec2(12.9898, 78.233)) + time) * 43758.5453);
-  // Add and subtract noise to maintain overall luminosity instead of just darkening
   finalColor += (grain - 0.5) * 0.05;
   
   vec3 color = finalColor;
@@ -240,13 +235,20 @@ const routeConfigs: Record<string, { c1: string, c2: string, c3: string, c4: str
   "/": { c1: "#e2e8f0", c2: "#1e3a8a", c3: "#4c1d95", c4: "#ffffff", line: "#0f172a", behavior: 0.0 }, 
   // Work (Alchemy Forge): Ancient gold, dark crimson, charcoal, ember orange
   "/work": { c1: "#b45309", c2: "#7f1d1d", c3: "#1c1917", c4: "#f59e0b", line: "#450a0a", behavior: 1.0 }, 
-  // About (Dark Green Forest Theme)
-  "/about": { c1: "#86efac", c2: "#14532d", c3: "#166534", c4: "#4ade80", line: "#022c22", behavior: 2.0 },
+  // About (Rich Forest Emerald — clear marbling with readable white text)
+  "/about": { c1: "#0c3820", c2: "#165c36", c3: "#1f7a48", c4: "#34a866", line: "#061f11", behavior: 2.0 },
   // Contact (Astral Prophecy): Starry cyan, deep space black, pale moon yellow, amethyst
   "/contact": { c1: "#67e8f9", c2: "#020617", c3: "#fef08a", c4: "#86198f", line: "#000000", behavior: 3.0 }, 
   // Individual Project Pages (Cyber Matrix): Obsidian, bright cyan, neon pink, deep purple
   "/project": { c1: "#000000", c2: "#06b6d4", c3: "#ec4899", c4: "#7e22ce", line: "#171717", behavior: 4.0 },
 };
+
+const scrollStops = [
+  routeConfigs["/"],
+  routeConfigs["/about"],
+  routeConfigs["/work"],
+  routeConfigs["/contact"],
+];
 
 const getRouteConfig = (path: string) => {
   if (path.startsWith("/work/") && path.length > 6) {
@@ -276,6 +278,8 @@ export default function Suminagashi({ isWebGPU, pathname, transitionState }: { i
       uMouseDelta: { value: new THREE.Vector2(0.0, 0.0) },
       uAbsorption: { value: 0.0 },
       uRebirth: { value: 0.0 },
+      uTransitionPulse: { value: 0.0 },
+      uTransitionProgress: { value: 0.0 },
     }),
     // Initialize exactly once to prevent resetting GSAP animations on re-renders
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -283,6 +287,19 @@ export default function Suminagashi({ isWebGPU, pathname, transitionState }: { i
   );
 
   const { isCameraActive, getHandPosition } = useHandTracking();
+
+  const parsedStops = useMemo(
+    () =>
+      scrollStops.map((s) => ({
+        c1: new THREE.Color(s.c1),
+        c2: new THREE.Color(s.c2),
+        c3: new THREE.Color(s.c3),
+        c4: new THREE.Color(s.c4),
+        line: new THREE.Color(s.line),
+        behavior: s.behavior,
+      })),
+    []
+  );
 
   // Track global physical mouse position
   const globalMouse = useRef({ x: 0.5, y: 0.5 });
@@ -315,11 +332,59 @@ export default function Suminagashi({ isWebGPU, pathname, transitionState }: { i
     materialRef.current.uniforms.uRebirth.value = 0.0;
   }, [pathname]);
 
+  const activeSectionIdxRef = useRef<number>(0);
+
+  // Trigger a discrete color morph + ink ripple when crossing between sections on "/"
+  const triggerSectionBlend = (idx: number) => {
+    if (!materialRef.current || activeSectionIdxRef.current === idx) return;
+    activeSectionIdxRef.current = idx;
+    const target = parsedStops[idx];
+    if (!target) return;
+
+    const u = materialRef.current.uniforms;
+    gsap.killTweensOf([u.uColor1.value, u.uColor2.value, u.uColor3.value, u.uColor4.value, u.uLineColor.value, u.uBehavior, u.uTransitionPulse, u.uTransitionProgress]);
+
+    gsap.to(u.uColor1.value, { r: target.c1.r, g: target.c1.g, b: target.c1.b, duration: 1.5, ease: "power2.inOut" });
+    gsap.to(u.uColor2.value, { r: target.c2.r, g: target.c2.g, b: target.c2.b, duration: 1.5, ease: "power2.inOut" });
+    gsap.to(u.uColor3.value, { r: target.c3.r, g: target.c3.g, b: target.c3.b, duration: 1.5, ease: "power2.inOut" });
+    gsap.to(u.uColor4.value, { r: target.c4.r, g: target.c4.g, b: target.c4.b, duration: 1.5, ease: "power2.inOut" });
+    gsap.to(u.uLineColor.value, { r: target.line.r, g: target.line.g, b: target.line.b, duration: 1.5, ease: "power2.inOut" });
+    gsap.to(u.uBehavior, { value: target.behavior, duration: 1.5, ease: "power2.inOut" });
+
+    gsap.fromTo(
+      u.uTransitionPulse,
+      { value: 0.0 },
+      {
+        value: 1.0,
+        duration: 0.75,
+        ease: "sine.inOut",
+        yoyo: true,
+        repeat: 1,
+      }
+    );
+  };
+
   useFrame((state) => {
     if (materialRef.current) {
       materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
       // Continuously sync resolution to handle window resizes properly
       materialRef.current.uniforms.uResolution.value.set(size.width, size.height);
+
+      // Detect section intersection boundary on "/" without perpetual blending
+      if (pathname === "/" && typeof document !== "undefined") {
+        const ids = ["home", "about", "work", "contact"];
+        const viewportAnchor = window.scrollY + window.innerHeight * 0.45;
+        let currentIdx = 0;
+        for (let i = 0; i < ids.length; i++) {
+          const el = document.getElementById(ids[i]);
+          if (el && viewportAnchor >= el.offsetTop) {
+            currentIdx = i;
+          }
+        }
+        if (currentIdx !== activeSectionIdxRef.current) {
+          triggerSectionBlend(currentIdx);
+        }
+      }
       
       const lerpSpeed = isCameraActive ? 0.2 : 0.05;
 

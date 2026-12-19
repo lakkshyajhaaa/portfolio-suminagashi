@@ -7,12 +7,13 @@ import { useEffect, useState } from "react";
 import { PageRoute } from "@/lib/machine";
 import { useSoundSystem } from "@/lib/useSoundSystem";
 import { useHandTracking } from "@/lib/HandTrackingContext";
+import { useCursorShape } from "@/lib/CursorShapeContext";
 
 const navItems = [
-  { label: "HOME", route: "home", href: "/" },
-  { label: "ABOUT", route: "about", href: "/about" },
-  { label: "WORK", route: "work", href: "/work" },
-  { label: "CONTACT", route: "contact", href: "/contact" },
+  { label: "HOME", route: "home", href: "/#home" },
+  { label: "ABOUT", route: "about", href: "/#about" },
+  { label: "WORK", route: "work", href: "/#work" },
+  { label: "CONTACT", route: "contact", href: "/#contact" },
 ];
 
 export default function Navigation() {
@@ -21,8 +22,35 @@ export default function Navigation() {
   const router = useRouter();
   const { isMuted, setIsMuted } = useSoundSystem(state.value);
   const { isCameraActive, toggleCamera, isLoading: isCameraLoading } = useHandTracking();
+  const { setIsPaintOpen } = useCursorShape();
 
   const [showControlsHelp, setShowControlsHelp] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>("home");
+
+  // Track which section is in view on the scrollable homepage
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const sectionIds = ["home", "about", "work", "contact"];
+    const elements = sectionIds
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        }
+      },
+      { rootMargin: "-35% 0px -45% 0px", threshold: 0.01 }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [pathname]);
 
   useEffect(() => {
     if (state.value === "void" && state.context.targetRoute) {
@@ -45,20 +73,19 @@ export default function Navigation() {
     }
   }, [state.value, state.context.targetRoute, router, send]);
 
-  const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, route: PageRoute, href: string) => {
+  const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, route: PageRoute) => {
     e.preventDefault();
-    if (pathname === href) return;
-    
-    navigate(route);
-    setTimeout(() => {
-      send({ type: "ANIMATION_END" });
-      setTimeout(() => {
-        send({ type: "ANIMATION_END" });
-        setTimeout(() => {
-          send({ type: "ANIMATION_END" });
-        }, 800);
-      }, 600);
-    }, 400);
+    if (pathname === "/") {
+      const target = document.getElementById(route);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.history.replaceState(null, "", `/#${route}`);
+        setActiveSection(route);
+        return;
+      }
+    }
+
+    router.push(`/#${route}`);
   };
 
   const isTransitioning = state.value !== "idle";
@@ -70,7 +97,10 @@ export default function Navigation() {
         className="fixed bottom-6 left-1/2 -translate-x-1/2 flex-row w-full justify-center gap-6 md:left-10 md:top-1/2 md:-translate-y-1/2 md:-translate-x-0 md:bottom-auto md:w-auto md:gap-24 z-50 flex mix-blend-difference pointer-events-auto [writing-mode:horizontal-tb] md:[writing-mode:vertical-rl] rotate-0 md:rotate-180"
       >
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive =
+            pathname === "/"
+              ? activeSection === item.route
+              : item.route === "work" && pathname.startsWith("/work");
           const isTarget = state.context.targetRoute === item.route;
           
           let opacityClass = "opacity-100";
@@ -82,7 +112,7 @@ export default function Navigation() {
             <a
               key={item.route}
               href={item.href}
-              onClick={(e) => handleNav(e, item.route as PageRoute, item.href)}
+              onClick={(e) => handleNav(e, item.route as PageRoute)}
               className={`font-sans text-[10px] md:text-xs tracking-[0.4em] font-bold uppercase transition-all duration-700 ${opacityClass} ${isActive ? "text-white underline underline-offset-[8px] decoration-white/50 drop-shadow-[0_0_8px_rgba(255,255,255,0.8)]" : "text-[#ff5500] hover:text-white drop-shadow-[0_0_5px_rgba(255,85,0,0.5)]"}`}
             >
               {item.label}
@@ -91,96 +121,80 @@ export default function Navigation() {
         })}
       </nav>
 
-      {/* Desktop Brutalist Controls HUD - High Contrast & Crystal Clear Visibility (Gesture Box) */}
+      {/* Desktop Controls HUD — Minimal Top-Right Inline Strip */}
       <aside
         aria-label="Experience Controls"
-        className={`hidden md:flex fixed ${
-          pathname === "/"
-            ? "top-8 right-8"
-            : pathname.startsWith("/work")
-            ? "top-8 left-1/2 -translate-x-1/2"
-            : pathname === "/about"
-            ? "top-8 left-[40%] -translate-x-1/2"
-            : "top-8 right-8"
-        } z-50 flex-col font-sans text-[10px] tracking-[0.2em] pointer-events-auto border border-white/30 uppercase bg-[#09090b]/95 backdrop-blur-2xl transition-all duration-700 shadow-2xl`}
+        className="hidden md:flex fixed top-7 right-8 items-end z-50 flex-col font-mono text-[10px] tracking-[0.2em] pointer-events-auto uppercase transition-all duration-300"
       >
-        <div className="flex border-b border-white/20 items-center justify-between px-3.5 py-2 text-white/70 text-[9px] bg-white/5">
-          <span className="font-mono tracking-widest text-white/80">CONTROLS</span>
-          <button
-            type="button"
-            onClick={() => setShowControlsHelp(!showControlsHelp)}
-            className="text-[#67e8f9] hover:text-white focus-visible:ring-1 focus-visible:ring-[#ff5500] rounded px-1 transition-colors font-mono font-bold"
-            aria-label="Toggle Controls Help"
-            title="What do these controls do?"
-          >
-            [ {showControlsHelp ? "CLOSE" : "INFO"} ]
-          </button>
-        </div>
-
-        {showControlsHelp && (
-          <div className="p-4 border-b border-white/20 max-w-xs text-xs text-white/95 normal-case bg-[#111116] leading-relaxed font-sans shadow-inner">
-            <p className="mb-2">
-              <strong className="text-[#ff5500] uppercase tracking-wider font-bold">Gesture Mode:</strong> Webcam-driven interaction. Point your index finger to glide cursor, pinch to click, and hover near edges to scroll.
-            </p>
-            <p>
-              <strong className="text-[#67e8f9] uppercase tracking-wider font-bold">Soundscape:</strong> Calming ambient vinyl soundscape with generative texture. OFF by default.
-            </p>
-          </div>
-        )}
-
-        <div className="flex">
-          {/* GESTURE TOGGLE BUTTON */}
+        <div className="flex items-center border border-white/20 bg-black/40 backdrop-blur-md text-white shadow-lg">
           <button
             type="button"
             onClick={toggleCamera}
             role="switch"
             aria-checked={isCameraActive}
             aria-label="Toggle Webcam Gesture Control"
-            className={`p-3.5 w-36 border-r border-white/20 text-left transition-all flex items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5500] ${
-              isCameraActive
-                ? "bg-[#ff5500] text-black font-extrabold shadow-[0_0_15px_rgba(255,85,0,0.6)]"
-                : "bg-transparent hover:bg-white/10 text-white"
+            className={`px-3 py-1.5 flex items-center gap-1.5 transition-colors cursor-pointer ${
+              isCameraActive ? "bg-[#ff5500] text-black font-bold" : "hover:bg-white/10"
             }`}
           >
-            <span className="font-bold text-xs tracking-wider">GESTURE</span>
-            <span
-              className={`font-mono text-[9px] px-1.5 py-0.5 rounded font-bold ${
-                isCameraLoading
-                  ? "text-[#67e8f9] animate-pulse"
-                  : isCameraActive
-                  ? "bg-black text-[#ff5500] font-black"
-                  : "text-[#ff5500] border border-[#ff5500]/40 bg-[#ff5500]/10"
-              }`}
-            >
-              {isCameraLoading ? "INIT..." : isCameraActive ? "ON" : "OFF"}
+            <span>GESTURE</span>
+            <span className={isCameraActive ? "text-black" : "text-white/60"}>
+              {isCameraLoading ? "…" : isCameraActive ? "ON" : "OFF"}
             </span>
           </button>
 
-          {/* AUDIO TOGGLE BUTTON */}
           <button
             type="button"
             onClick={() => setIsMuted(!isMuted)}
             role="switch"
             aria-checked={!isMuted}
             aria-label="Toggle Ambient Soundscape Audio"
-            className={`p-3.5 w-36 text-left transition-all flex items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5500] ${
-              !isMuted
-                ? "bg-white text-black font-extrabold shadow-[0_0_15px_rgba(255,255,255,0.6)]"
-                : "bg-transparent hover:bg-white/10 text-white"
+            className={`px-3 py-1.5 border-l border-white/20 flex items-center gap-1.5 transition-colors cursor-pointer ${
+              !isMuted ? "bg-white text-black font-bold" : "hover:bg-white/10"
             }`}
           >
-            <span className="font-bold text-xs tracking-wider">AUDIO</span>
-            <span
-              className={`font-mono text-[9px] px-1.5 py-0.5 rounded font-bold ${
-                !isMuted
-                  ? "bg-black text-white font-black"
-                  : "text-white/60 border border-white/20 bg-white/5"
-              }`}
-            >
+            <span>AUDIO</span>
+            <span className={!isMuted ? "text-black" : "text-white/60"}>
               {isMuted ? "OFF" : "ON"}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setIsPaintOpen(true)}
+            title="Draw or reset custom cursor"
+            className="px-3 py-1.5 border-l border-white/20 hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            CURSOR
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowControlsHelp(!showControlsHelp)}
+            aria-label="Toggle Controls Help"
+            title="What do these controls do?"
+            className="px-2.5 py-1.5 border-l border-white/20 text-[#67e8f9] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            ?
+          </button>
         </div>
+
+        {showControlsHelp && (
+          <div className="mt-1.5 p-3.5 border border-white/25 w-72 text-[11px] text-white/90 normal-case bg-[#09090b]/95 backdrop-blur-xl leading-relaxed font-sans shadow-2xl">
+            <p className="font-mono text-[9px] tracking-[0.24em] uppercase text-[#ff5500] mb-2">
+              Gesture Controls
+            </p>
+            <ul className="space-y-1 text-[11px] mb-2.5">
+              <li><strong>Index up:</strong> Move cursor</li>
+              <li><strong>Hover 3s:</strong> Select (3..2..1)</li>
+              <li><strong>Index + middle up:</strong> Scroll</li>
+              <li><strong>Thumb + middle pinch:</strong> Right click</li>
+            </ul>
+            <p className="border-t border-white/15 pt-2">
+              <strong className="text-[#67e8f9] uppercase">Audio:</strong> Ambient generative soundscape.
+            </p>
+          </div>
+        )}
       </aside>
 
       {/* Mobile Audio Quick Toggle */}

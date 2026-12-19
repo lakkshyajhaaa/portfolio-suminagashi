@@ -17,10 +17,32 @@ export async function GET() {
       .map((fileName) => {
         const fullPath = path.join(projectsDirectory, fileName);
         const fileContents = fs.readFileSync(fullPath, "utf8");
-        const { data } = matter(fileContents);
-        
-        // Return only the frontmatter data for the list view
-        return data;
+        const { data, content } = matter(fileContents);
+
+        // Extract a clean 1-2 sentence excerpt from the first prose line
+        const lines = content
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(
+            (l) =>
+              l.length > 0 &&
+              !l.startsWith("#") &&
+              !l.startsWith("[") &&
+              !l.startsWith("```") &&
+              !l.startsWith("-") &&
+              !l.startsWith("*")
+          );
+        const rawExcerpt = lines[0] || "";
+        const excerpt = rawExcerpt
+          .replace(/\*\*(.*?)\*\*/g, "$1")
+          .replace(/\*(.*?)\*/g, "$1")
+          .replace(/`(.*?)`/g, "$1");
+
+        return {
+          ...data,
+          id: String(data.id ?? ""),
+          excerpt,
+        };
       })
       // Sort projects by ID or date if needed. Currently sorting by ID.
       .sort((a, b) => parseInt(a.id) - parseInt(b.id));
