@@ -3,13 +3,59 @@ id: "05"
 slug: "tunnet"
 name: "TUNNET"
 type: "WEB APPLICATION"
-status: "UNDER DEVELOPMENT"
-role: "Developer"
-techStack: ["React", "TypeScript", "Vite"]
+status: "ONLINE"
+role: "Full-Stack & ML Engineer"
+techStack: ["React", "TypeScript", "FastAPI", "Python", "SQLite"]
 ---
 
-Tunnet is an innovative music discovery platform that allows you to find customizable songs based on your specific musical preferences. 
+Parametric Music Discovery Engine — pick a song, drag any of 24 sound dimensions directly on an interactive radar graph (more guitar, warmer, moodier, faster tempo), keep the rest locked close to the original, and discover matching tracks across 114,000 unique songs in milliseconds.
 
-Let's suppose you like a specific track, **Song A**, but you want it to have a heavier guitar presence. With Tunnet, you can edit the guitar parameter to be more prominent, and the platform will search for and suggest songs that are closest to **Song A**—but with the exact modifications you requested, like more guitar. 
+[Launch Live App](https://tunnet.vercel.app) · [View Source on GitHub](https://github.com/lakkshyajhaaa/Tunnet) · [Live Index Stats](https://tunnet.onrender.com/api/index-stats)
 
-*(This project is currently under development.)*
+## Key Engineering Metrics
+
+Measured live on the 114,000-track deduplicated catalog (`GET /api/index-stats` + `n=100` random perturbed 24D queries against exact brute-force cosine similarity):
+
+- **Indexed Tracks:** 114,000 unique songs deduplicated on `track_id` from Spotify features.
+- **Feature Space:** 24 normalized dimensions (14 native audio features + 10 derived DSP/perceptual dimensions).
+- **Recall@10:** 98.5% via multi-table random-hyperplane LSH (8 tables × 10 bits, Hamming-1 multi-probe).
+- **Avg LSH Query Latency:** 1.781 ms sub-linear in-process lookup across 4,724 non-empty buckets.
+- **Vector Compression:** 4.0× (`int8`) — 2.61 MB in RAM vs. 10.44 MB `float32`.
+- **Index Build Time:** 0.42 s loaded straight from a pre-seeded 27 MB SQLite database at startup.
+- **Production API:** 200 OK (~0.26 s warm) hosted on Render + Vercel.
+
+## Product & Engineering Highlights
+
+- **Direct-Manipulation 24D / Core 8 SVG Radar:** Drag any node along its spoke to nudge a sound profile without separate slider menus. Uses synchronous pointer tracking (`useRef` + SVG pointer capture) and `committedDeltas` so match re-ranking, overlay transitions, and queue syncing remain smooth during drags.
+- **Delta-Weighted Match Scoring:** Heavily weights user-adjusted dimensions while preserving the rest of the seed track's feel, surfacing songs that boost the requested trait without drifting away from the original vibe.
+- **Hybrid Library + Global Discovery:** Filter matches across *All*, *Your library*, or *New* (with *In library* badges), or switch to *From scratch* mode to dial in a target sound with no seed song.
+- **Spotify OAuth PKCE & Web Playback SDK:** Client-side PKCE flow (`S256`) with full-track playback for Spotify Premium users, live progress/seek controls, and one-click private playlist export of discovered matches.
+- **Unified Search & Persistent State:** Search both your imported Spotify library and the full 114,000-track catalog in one view. Last played track, similarity-sorted queue, liked songs, and library state persist via `localStorage`.
+- **HPSS Audio Pipeline & Data Integrity:** Librosa DSP pipeline (`scipy` / Python 3.12) uses Harmonic-Percussive Source Separation for guitar/drums, FFT energy bands for bass/warmth/brightness, Krumhansl-Schmuckler key detection, and 5-second overlapping chunks (2.5 s hop). Non-analyzed fallback tracks are explicitly flagged (`audio_analyzed: false`).
+
+## Delta-Weighted Scoring Formula
+
+```text
+w_i = 1 + 8 * |Δ_i|
+score = clip(1 - 1.45 * RMSE_weighted, 0, 1)
+```
+
+User-nudged dimensions dominate the distance metric while untouched axes anchor the candidate close to the seed song.
+
+## 24D Unified Audio Feature Vector
+
+Both the React radar UI and the Python `LSHIndex` share the exact same 24 normalized dimensions (`[0, 1]`):
+
+- **Native Catalog / Audio (14):** `energy`, `acousticness`, `valence` (Mood), `tempo`, `danceability`, `loudness`, `instrumentalness`, `speechiness`, `liveness`, `key_norm`, `mode`, `time_sig_norm`, `duration_norm`, `year_norm`.
+- **Derived DSP / Perceptual (10):** `vocals`, `guitar`, `drums`, `bass`, `brightness`, `warmth`, `groove`, `intensity`, `chill`, `euphoria`.
+
+Offline catalog seeding populates native columns directly and computes deterministic acoustic blends for perceptual axes; uploaded/preview audio runs through real HPSS + FFT + spectral extraction in `ml_engine.py`.
+
+## Architecture
+
+Tunnet enforces strict offline/online separation so heavy audio extraction and deduplication never touch user query paths:
+
+- **Frontend:** React 19, TypeScript, Vite 8, React Router 7, Framer Motion, anime.js, GSAP ScrollTrigger — deployed on Vercel.
+- **Backend:** Python 3.12, FastAPI, Uvicorn, NumPy, scikit-learn, Librosa, SQLite (`int8` quantized BLOB storage) — deployed on Render.
+- **Auth & Playback:** Spotify OAuth 2.0 (PKCE), Spotify Web API, Spotify Web Playback SDK.
+- **Key Endpoints:** `GET /api/index-stats`, `GET /api/catalog/sample`, `POST /api/catalog/lookup`, `POST /api/recommend-new`, `POST /api/search-parametric`, `POST /api/ingest`, `POST /api/analyze`, `POST /api/get-stream`.

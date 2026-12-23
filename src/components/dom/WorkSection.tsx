@@ -64,7 +64,7 @@ export default function WorkSection() {
       </div>
 
       {/* Scaled Brutalist Project List (Right Aligned) */}
-      <div className="mt-8 md:mt-24 ml-auto flex flex-col items-end gap-6 md:gap-10 pointer-events-auto z-10 mix-blend-difference w-full md:max-w-[55vw] pb-24">
+      <div className="mt-8 md:mt-24 ml-auto flex flex-col items-end gap-6 md:gap-10 pointer-events-auto w-full md:max-w-[55vw] pb-24">
         {projects.map((project) => (
           <Link
             key={project.id}
@@ -73,18 +73,18 @@ export default function WorkSection() {
             onMouseLeave={() => setHoveredProject(null)}
             onFocus={() => setHoveredProject(project)}
             onBlur={() => setHoveredProject(null)}
-            className="flex flex-col items-end group cursor-pointer transition-transform duration-500 hover:-translate-x-2 md:hover:-translate-x-6"
+            className="flex flex-col items-end group cursor-pointer"
           >
             <div className="flex flex-col md:flex-row items-end md:items-baseline gap-1 md:gap-6">
-              <span className="font-sans text-[8px] md:text-[10px] tracking-widest text-white font-bold mb-1 md:mb-3 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300">
+              <span className="font-sans text-[8px] md:text-[10px] tracking-widest text-white font-bold mb-1 md:mb-3 opacity-65 group-hover:opacity-100 transition-all duration-500 group-hover:-translate-x-2 md:group-hover:-translate-x-6 drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)]">
                 {project.id} // {project.type} // {project.status}
               </span>
-              <h3 className="font-sans text-[6vw] sm:text-[7vw] md:text-[3.25rem] lg:text-[4.25rem] tracking-[-0.05em] font-bold text-white leading-[0.9] group-hover:text-white transition-all duration-300 whitespace-nowrap">
+              <h3 className="font-sans text-[6vw] sm:text-[7vw] md:text-[3.25rem] lg:text-[4.25rem] tracking-[-0.05em] font-bold text-white leading-[0.9] mix-blend-difference transition-all duration-500 group-hover:-translate-x-2 md:group-hover:-translate-x-6 whitespace-nowrap">
                 {project.name}
               </h3>
             </div>
             {/* Subtle underline that expands on hover */}
-            <div className="w-0 h-[2px] bg-white group-hover:w-[105%] transition-all duration-700 ease-out mt-1 md:mt-2" />
+            <div className="w-0 h-[2px] bg-white mix-blend-difference group-hover:w-[105%] group-hover:-translate-x-2 md:group-hover:-translate-x-6 transition-all duration-700 ease-out mt-1 md:mt-2" />
           </Link>
         ))}
       </div>
