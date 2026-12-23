@@ -7,12 +7,28 @@ import { useCursorShape } from "@/lib/CursorShapeContext";
 export default function InvertedCursorBox() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [isDesktopPointer, setIsDesktopPointer] = useState(false);
   const visibleRef = useRef(false);
   const { isCameraActive, getHandPosition } = useHandTracking();
   const { customShape, isOverlayActive } = useCursorShape();
 
+  // Only enable on desktop-sized screens with a fine pointer and hover capability
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine)");
+    const update = () => setIsDesktopPointer(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
   // Instant 1:1 hardware cursor tracking without spring lag or frame delay
   useEffect(() => {
+    if (!isDesktopPointer) {
+      visibleRef.current = false;
+      setIsVisible(false);
+      return;
+    }
+
     const handleMouseMove = (e: MouseEvent) => {
       if (containerRef.current) {
         containerRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
@@ -42,11 +58,11 @@ export default function InvertedCursorBox() {
       document.removeEventListener("mouseleave", handleMouseLeave);
       document.removeEventListener("mouseenter", handleMouseEnter);
     };
-  }, []);
+  }, [isDesktopPointer]);
 
   // Synchronize with gesture hand tracking if camera is active
   useEffect(() => {
-    if (!isCameraActive) return;
+    if (!isDesktopPointer || !isCameraActive) return;
     let animId: number;
     const loop = () => {
       const hand = getHandPosition ? getHandPosition() : null;
@@ -65,12 +81,14 @@ export default function InvertedCursorBox() {
     };
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [isCameraActive, getHandPosition]);
+  }, [isDesktopPointer, isCameraActive, getHandPosition]);
+
+  if (!isDesktopPointer) return null;
 
   return (
     <div
       ref={containerRef}
-      className={`pointer-events-none fixed top-0 left-0 z-40 hidden sm:block transition-opacity duration-200 ${
+      className={`pointer-events-none fixed top-0 left-0 z-40 hidden lg:block transition-opacity duration-200 ${
         isVisible && !isOverlayActive ? "opacity-100" : "opacity-0"
       }`}
       style={{

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { usePathname } from "next/navigation";
 import { useCursorShape, CursorShapeData } from "@/lib/CursorShapeContext";
 
 type Tool = "brush" | "fill" | "eraser" | "line" | "rect" | "oval";
@@ -13,27 +12,13 @@ const CANVAS_H = 320;
 const MAX_HISTORY = 20;
 
 export default function LoadingScreen() {
-  const pathname = usePathname();
-  const isHomepage = pathname === "/";
   const { customShape, setCustomShape, isPaintOpen, setIsPaintOpen, setIsOverlayActive } = useCursorShape();
 
-  const [show, setShow] = useState(true);
   const [tool, setTool] = useState<Tool>("brush");
   const [brushSize, setBrushSize] = useState<BrushSize>(16);
   const [shapeFilled, setShapeFilled] = useState<boolean>(true);
   const [hasDrawn, setHasDrawn] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
-
-  // Skip the start screen when navigating directly to a section hash (e.g. /#work)
-  useEffect(() => {
-    try {
-      if (window.location.hash) {
-        setShow(false);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -43,7 +28,7 @@ export default function LoadingScreen() {
   const historyRef = useRef<ImageData[]>([]);
   const [canUndo, setCanUndo] = useState(false);
 
-  const isVisible = (show && isHomepage) || isPaintOpen;
+  const isVisible = isPaintOpen;
 
   useEffect(() => {
     setIsOverlayActive(isVisible);
@@ -390,7 +375,6 @@ export default function LoadingScreen() {
   }, []);
 
   const closeOverlay = useCallback(() => {
-    setShow(false);
     setIsPaintOpen(false);
   }, [setIsPaintOpen]);
 

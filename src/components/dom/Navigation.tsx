@@ -163,7 +163,7 @@ export default function Navigation() {
             type="button"
             onClick={() => setIsPaintOpen(true)}
             title="Draw or reset custom cursor"
-            className="px-3 py-1.5 border-l border-white/20 hover:bg-white/10 transition-colors cursor-pointer"
+            className="hidden [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:block px-3 py-1.5 border-l border-white/20 hover:bg-white/10 transition-colors cursor-pointer"
           >
             CURSOR
           </button>
