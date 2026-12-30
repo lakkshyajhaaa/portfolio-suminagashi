@@ -7,10 +7,37 @@
   --color-ink: #09090b;
 }
 
-/* Opaque-enough surface that keeps small text readable over the moving artwork */
-@utility plate {
-  background-color: color-mix(in srgb, var(--color-ink) 88%, transparent);
-  border: 1px solid rgb(255 255 255 / 0.2);
+/* How much the artwork is dimmed. Wide screens also have the glass prism, whose white
+   reflections need more; raise --dim on a page that has long text to read. */
+:root {
+  --dim: 50%;
+}
+
+@media (width >= 48rem) {
+  :root {
+    --dim: 54%;
+  }
+}
+
+/* Under the hero the name inverts what is behind it, so it needs near-black, not grey */
+@utility dim-hero {
+  background-image: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--color-ink) 88%, transparent) 55%,
+    color-mix(in srgb, var(--color-ink) var(--dim), transparent)
+  );
+}
+
+/* Dims the artwork behind a whole section so text can sit straight on the ink, with no
+   panels. The fades hide where the dimming starts and ends. */
+@utility dimmed {
+  background-color: color-mix(in srgb, var(--color-ink) var(--dim), transparent);
+  text-shadow: 0 0 14px rgb(9 9 11 / 0.75);
+}
+
+@utility dim-in {
+  background-image: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--color-ink) var(--dim), transparent));
 }
 
 /* Small tracked caption used for section markers and field names */
@@ -23,8 +50,9 @@
   text-transform: uppercase;
 }
 
-@utility plate-button {
-  @apply label inline-flex min-h-11 items-center border border-white/70 px-5 py-2.5 text-white transition-colors hover:bg-white hover:text-black;
+/* Text-only action: the underline is the affordance */
+@utility action {
+  @apply label inline-flex min-h-11 cursor-pointer items-center text-white underline decoration-ember decoration-2 underline-offset-8 transition-colors hover:decoration-white;
 }
 
 :focus-visible {

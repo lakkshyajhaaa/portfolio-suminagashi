@@ -27,8 +27,8 @@ export default function ContactSection() {
   };
 
   return (
-    <section id="contact" className="relative min-h-[100dvh] w-full">
-      {/* Large type inverts the ink; the address sits in normal flow above it on its own plate */}
+    <section id="contact" className="relative min-h-[100dvh] w-full dimmed [--dim:62%]">
+      {/* Large type inverts the ink; the address stays plain white so it is always readable */}
       <div className="flex min-h-[100dvh] w-full flex-col justify-between gap-16 px-6 py-24 pb-32 md:p-24 md:px-32">
         <h2 className="font-sans text-[3rem] md:text-[6rem] tracking-[-0.05em] font-bold text-white leading-[0.8] whitespace-nowrap mix-blend-difference">
           CONTACT.
@@ -42,12 +42,12 @@ export default function ContactSection() {
             <span className="mt-3 h-[2px] w-0 bg-white transition-[width] duration-700 ease-out group-hover:w-full group-focus-visible:w-full" />
           </a>
 
-          <div className="plate relative flex max-w-full flex-col items-center sm:flex-row">
-            <span className="px-5 py-3 select-all">{site.email}</span>
+          <div className="relative flex max-w-full flex-col items-center gap-x-8 sm:flex-row">
+            <span className="text-lg md:text-xl font-bold select-all">{site.email}</span>
             <button
               type="button"
               onClick={copyEmail}
-              className="label min-h-11 w-full cursor-pointer border-t border-white/20 px-5 py-3 transition-colors hover:bg-white hover:text-black sm:w-40 sm:border-l sm:border-t-0"
+              className="action justify-center"
             >
               <span aria-live="polite">{copied ? "COPIED" : "COPY EMAIL"}</span>
             </button>
@@ -71,7 +71,7 @@ export default function ContactSection() {
           </div>
         </div>
 
-        <p className="plate relative self-start px-4 py-2 text-sm md:self-end">© {site.name}</p>
+        <p className="relative self-start text-sm md:self-end">© {site.name}</p>
       </div>
     </section>
   );

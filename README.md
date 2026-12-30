@@ -35,7 +35,7 @@ The first paragraph becomes the summary on the homepage and in link previews. Pu
 | Experience, skills, leadership | `src/components/dom/AboutSection.tsx` |
 | Email, GitHub, LinkedIn, job title | `src/lib/site.ts` |
 | Ink colours for each section | `routeConfigs` in `src/components/canvas/Suminagashi.tsx` |
-| Shared styles (`plate`, `label`) | `src/app/globals.css` |
+| Shared styles (`dimmed`, `label`, `action`) | `src/app/globals.css` |
 
 ## Deploy
 

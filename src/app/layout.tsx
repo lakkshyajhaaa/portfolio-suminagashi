@@ -42,7 +42,7 @@ export default function RootLayout({
       <body id="root" className="min-h-full flex flex-col bg-transparent text-white font-sans selection:bg-white/20">
         <a
           href="#main"
-          className="plate-button plate fixed left-6 top-6 z-[120] -translate-y-24 focus:translate-y-0"
+          className="action bg-ink px-5 fixed left-6 top-6 z-[120] -translate-y-24 focus:translate-y-0"
         >
           SKIP TO CONTENT
         </a>

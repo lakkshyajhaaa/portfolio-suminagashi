@@ -37,6 +37,9 @@ export default function HeroSection() {
       id="home"
       className="relative min-h-[125dvh] w-full"
     >
+      {/* The ink darkens towards the bottom and runs into the dimmed About section */}
+      <div aria-hidden="true" className="dim-hero absolute inset-x-0 bottom-0 h-[85dvh]" />
+
       {/* Layer 1: Inverted Monumental Wordmarks (mix-blend-difference on sticky wrapper) */}
       <motion.div
         style={{ opacity: heroOpacity }}
@@ -91,32 +94,24 @@ export default function HeroSection() {
           {/* Empty top spacer to keep intro dead-center */}
           <div />
 
-          {/* Intro on a solid plate: the ink behind it runs from black to white */}
+          {/* Intro sits bottom-left, opposite the surname, where the artwork fades to dark */}
           {isSplit && (
             <motion.div
               initial={{ y: 24, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ duration: 0.85, delay: 0.4, ease: EASE }}
-              className="plate pointer-events-auto self-center"
+              className="pointer-events-auto flex max-w-[20rem] flex-col items-start pb-24 [text-shadow:0_0_14px_rgb(9_9_11/0.75)] md:max-w-xl md:pb-0 md:pl-12"
             >
-              <div className="flex flex-col gap-2 px-6 py-5 text-center">
-                <p className="text-xs md:text-sm lg:text-base tracking-[0.2em] uppercase font-bold text-ember text-balance">
-                  Curious by nature, engineer by choice
-                </p>
-                <p className="text-white/85">{site.role}</p>
-              </div>
-              <div className="grid grid-cols-2 divide-x divide-white/20 border-t border-white/20 text-center">
-                <a href="#work" className="label flex min-h-11 items-center justify-center px-4 transition-colors hover:bg-white hover:text-black">
-                  WORK ↘
-                </a>
-                <a href="#contact" className="label flex min-h-11 items-center justify-center px-4 transition-colors hover:bg-white hover:text-black">
-                  CONTACT ↘
-                </a>
+              <p className="text-2xl md:text-4xl font-bold tracking-tight leading-tight text-balance">
+                Curious by nature, engineer by choice
+              </p>
+              <p className="mt-2 text-base md:text-lg">{site.role}</p>
+              <div className="mt-2 flex gap-8">
+                <a href="#work" className="action">WORK ↘</a>
+                <a href="#contact" className="action">CONTACT ↘</a>
               </div>
             </motion.div>
           )}
-
-          <div />
         </motion.div>
       </div>
     </section>

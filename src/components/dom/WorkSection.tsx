@@ -12,7 +12,7 @@ export default function WorkSection({ projects }: { projects: ProjectSummary[] }
   return (
     <section
       id="work"
-      className="relative flex w-full flex-col justify-between gap-12 px-6 py-24 md:p-24 md:px-32 lg:flex-row"
+      className="relative flex w-full flex-col justify-between gap-12 px-6 py-24 md:p-24 md:px-32 lg:flex-row dimmed"
     >
       <div className="shrink-0 lg:sticky lg:top-24 lg:w-[340px] lg:self-start xl:w-[440px]">
         <h2 className="font-sans text-[3.5rem] md:text-[6rem] tracking-[-0.05em] font-bold text-white leading-[0.8] whitespace-nowrap">
@@ -20,7 +20,7 @@ export default function WorkSection({ projects }: { projects: ProjectSummary[] }
         </h2>
 
         {/* Decorative: every project's image is also on its own page */}
-        <div aria-hidden="true" className="plate relative mt-10 hidden aspect-[16/9] w-full overflow-hidden lg:block">
+        <div aria-hidden="true" className="relative mt-10 hidden aspect-[16/9] w-full overflow-hidden lg:block">
           {projects.map((project) => (
             <Image
               key={project.slug}
@@ -46,7 +46,7 @@ export default function WorkSection({ projects }: { projects: ProjectSummary[] }
               onFocus={() => setActiveSlug(project.slug)}
               className="group flex flex-col lg:items-end"
             >
-              <span className="plate relative mb-5 block aspect-[16/9] w-full overflow-hidden lg:hidden">
+              <span className="relative mb-5 block aspect-[16/9] w-full overflow-hidden lg:hidden">
                 <Image src={project.image} alt="" fill sizes="(min-width: 1024px) 1px, 100vw" className="object-cover" />
               </span>
 
@@ -56,11 +56,11 @@ export default function WorkSection({ projects }: { projects: ProjectSummary[] }
               </h3>
               <span className="mt-2 block h-[2px] w-0 bg-white mix-blend-difference transition-[width] duration-700 ease-out group-hover:w-full group-focus-visible:w-full" />
 
-              <span className="plate relative mt-3 flex max-w-xl flex-col gap-2 px-5 py-4">
+              <span className="relative mt-4 flex max-w-lg flex-col gap-1.5 lg:items-end lg:text-right">
                 <span className="label text-white">
-                  <span className="text-ember">{project.number}</span> {project.type}
+                  {project.number} {project.type}
                 </span>
-                <span className="line-clamp-3 leading-relaxed text-white/80">{project.excerpt}</span>
+                <span className="line-clamp-3 leading-relaxed text-white/90">{project.excerpt}</span>
               </span>
             </Link>
           </li>
