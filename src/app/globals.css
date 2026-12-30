@@ -3,6 +3,33 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-serif: var(--font-geist-sans);
+  --color-ember: #ff5500;
+  --color-ink: #09090b;
+}
+
+/* Opaque-enough surface that keeps small text readable over the moving artwork */
+@utility plate {
+  background-color: color-mix(in srgb, var(--color-ink) 88%, transparent);
+  border: 1px solid rgb(255 255 255 / 0.2);
+}
+
+/* Small tracked caption used for section markers and field names */
+@utility label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.28em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+@utility plate-button {
+  @apply label inline-flex min-h-11 items-center border border-white/70 px-5 py-2.5 text-white transition-colors hover:bg-white hover:text-black;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 4px;
 }
 
 html {
@@ -14,6 +41,14 @@ body, html {
   padding: 0;
   width: 100%;
   min-height: 100dvh;
+}
+
+/* Dark base so white text stays visible before (or without) the WebGL canvas */
+html {
+  background-color: var(--color-ink);
+}
+
+body {
   background-color: transparent;
 }
 
@@ -58,4 +93,18 @@ body, html {
       transparent 3px
     );
   mix-blend-mode: multiply;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

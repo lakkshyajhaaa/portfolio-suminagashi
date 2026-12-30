@@ -42,21 +42,24 @@ export default function FilmGrain() {
       .map((t) => ctx.createPattern(t, "repeat"))
       .filter((p): p is CanvasPattern => p !== null);
 
+    let frame = 0;
     const resize = () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
+      frame = 0;
     };
     resize();
     window.addEventListener("resize", resize);
 
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let animId = 0;
     let lastTime = 0;
-    let frame = 0;
     const fpsInterval = 1000 / 24;
 
     const renderGrain = (now: number) => {
       animId = requestAnimationFrame(renderGrain);
       if (now - lastTime < fpsInterval || patterns.length === 0) return;
+      if (still.matches && frame > 0) return;
       lastTime = now;
 
       const pat = patterns[frame % patterns.length];

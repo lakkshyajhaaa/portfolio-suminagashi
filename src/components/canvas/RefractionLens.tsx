@@ -3,17 +3,22 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { MeshTransmissionMaterial, Float } from "@react-three/drei";
+import { useReducedMotion } from "framer-motion";
 import * as THREE from "three";
 
 export default function RefractionLens() {
   const meshRef = useRef<THREE.Mesh>(null);
 
+  const reducedMotion = useReducedMotion();
+
   useFrame((state, delta) => {
     if (!meshRef.current) return;
 
     // Base rotation (slow, cinematic drift)
-    meshRef.current.rotation.x += delta * 0.1;
-    meshRef.current.rotation.y += delta * 0.15;
+    if (!reducedMotion) {
+      meshRef.current.rotation.x += delta * 0.1;
+      meshRef.current.rotation.y += delta * 0.15;
+    }
 
     // Lock the massive glass prism to the right side of the screen continuously across all pages
     const targetX = 4;
@@ -23,7 +28,7 @@ export default function RefractionLens() {
   });
 
   return (
-    <Float speed={2} rotationIntensity={0.5} floatIntensity={1.5}>
+    <Float enabled={!reducedMotion} speed={2} rotationIntensity={0.5} floatIntensity={1.5}>
       {/* 
         Z-index is explicitly set to 1 so it physically floats *above* the Suminagashi background canvas 
         which sits at Z=0. This allows it to capture and refract the background perfectly.

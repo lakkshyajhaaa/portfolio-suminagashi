@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useTransitionMachine } from "@/lib/TransitionContext";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,10 +16,10 @@ const navItems = [
 ];
 
 export default function Navigation() {
-  const { state, send, navigate } = useTransitionMachine();
+  const { state, send } = useTransitionMachine();
   const pathname = usePathname();
   const router = useRouter();
-  const { isMuted, setIsMuted } = useSoundSystem(state.value);
+  const { isMuted, setIsMuted } = useSoundSystem();
   const { isCameraActive, toggleCamera, isLoading: isCameraLoading } = useHandTracking();
   const { setIsPaintOpen } = useCursorShape();
 
@@ -78,7 +77,8 @@ export default function Navigation() {
     if (pathname === "/") {
       const target = document.getElementById(route);
       if (target) {
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
         window.history.replaceState(null, "", `/#${route}`);
         setActiveSection(route);
         return;
@@ -94,7 +94,8 @@ export default function Navigation() {
     <>
       {/* Brutalist Vertical Spine (Navigation on PC, Bottom Dock on Mobile) */}
       <nav 
-        className="fixed bottom-6 left-1/2 -translate-x-1/2 flex-row w-full justify-center gap-6 md:left-10 md:top-1/2 md:-translate-y-1/2 md:-translate-x-0 md:bottom-auto md:w-auto md:gap-24 z-50 flex mix-blend-difference pointer-events-auto [writing-mode:horizontal-tb] md:[writing-mode:vertical-rl] rotate-0 md:rotate-180"
+        aria-label="Main"
+        className="plate fixed inset-x-0 bottom-0 z-50 flex justify-around border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] pointer-events-auto md:inset-x-auto md:bottom-auto md:left-6 md:top-1/2 md:-translate-y-1/2 md:rotate-180 md:justify-start md:border md:pb-0 md:[writing-mode:vertical-rl]"
       >
         {navItems.map((item) => {
           const isActive =
@@ -113,7 +114,8 @@ export default function Navigation() {
               key={item.route}
               href={item.href}
               onClick={(e) => handleNav(e, item.route as PageRoute)}
-              className={`font-sans text-[10px] md:text-xs tracking-[0.4em] font-bold uppercase transition-all duration-700 ${opacityClass} ${isActive ? "text-white underline underline-offset-[8px] decoration-white/50 drop-shadow-[0_0_8px_rgba(255,255,255,0.8)]" : "text-[#ff5500] hover:text-white drop-shadow-[0_0_5px_rgba(255,85,0,0.5)]"}`}
+              aria-current={isActive ? "true" : undefined}
+              className={`flex min-h-12 items-center px-2 text-[11px] md:min-h-0 md:min-w-11 md:justify-center md:px-5 md:py-0 md:text-xs tracking-[0.2em] md:tracking-[0.3em] font-bold uppercase transition-colors duration-300 ${opacityClass} ${isActive ? "text-white underline underline-offset-[6px] decoration-ember decoration-2" : "text-ember hover:text-white"}`}
             >
               {item.label}
             </a>
@@ -126,7 +128,7 @@ export default function Navigation() {
         aria-label="Experience Controls"
         className="hidden md:flex fixed top-7 right-8 items-end z-50 flex-col font-mono text-[10px] tracking-[0.2em] pointer-events-auto uppercase transition-all duration-300"
       >
-        <div className="flex items-center border border-white/20 bg-black/40 backdrop-blur-md text-white shadow-lg">
+        <div className="flex items-center border border-white/20 bg-ink/90 text-white shadow-lg">
           <button
             type="button"
             onClick={toggleCamera}
@@ -171,7 +173,8 @@ export default function Navigation() {
           <button
             type="button"
             onClick={() => setShowControlsHelp(!showControlsHelp)}
-            aria-label="Toggle Controls Help"
+            aria-label="Controls help"
+            aria-expanded={showControlsHelp}
             title="What do these controls do?"
             className="px-2.5 py-1.5 border-l border-white/20 text-[#67e8f9] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
@@ -205,7 +208,7 @@ export default function Navigation() {
           role="switch"
           aria-checked={!isMuted}
           aria-label="Toggle Ambient Audio"
-          className={`flex items-center gap-1.5 px-3 py-1.5 border border-white/30 rounded-full text-[9px] tracking-widest uppercase font-mono bg-[#09090b]/95 backdrop-blur-xl text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5500] shadow-xl ${
+          className={`flex items-center gap-1.5 min-h-11 px-4 border border-white/30 text-[9px] tracking-widest uppercase font-mono bg-[#09090b]/95 backdrop-blur-xl text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5500] shadow-xl ${
             !isMuted ? "bg-white text-black font-bold border-white" : ""
           }`}
         >
@@ -224,11 +227,6 @@ export default function Navigation() {
           {/* J */}
           <path d="M22 22 H18 V10 H10 V6 H22 Z" />
         </svg>
-      </div>
-
-      {/* Copyright */}
-      <div className="absolute md:fixed top-8 right-6 md:bottom-8 md:right-16 md:top-auto md:left-auto z-50 mix-blend-difference pointer-events-none font-sans text-[8px] md:text-[10px] tracking-widest text-white/30 text-right">
-        ©LAKKSHYA<br className="md:hidden"/> JHA
       </div>
     </>
   );

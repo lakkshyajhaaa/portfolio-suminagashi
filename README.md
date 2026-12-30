@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lakkshya Jha, portfolio
 
-## Getting Started
+Interactive portfolio on a live Suminagashi (Japanese ink marbling) shader, built with Next.js 16, React Three Fiber, Tailwind CSS 4 and Framer Motion.
 
-First, run the development server:
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Add or edit a project
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Each file in `src/projects` is one project. The filename is its address: `tunnet.mdx` is served at `/work/tunnet`.
 
-## Learn More
+```yaml
+---
+id: "05"            # sort order; the number shown on the site is worked out from it
+name: "TUNNET"      # keep it short, titles never wrap
+type: "WEB APPLICATION"
+status: "ONLINE"
+role: "Full-Stack & ML Engineer"
+techStack: ["React", "FastAPI"]
+---
+```
 
-To learn more about Next.js, take a look at the following resources:
+The first paragraph becomes the summary on the homepage and in link previews. Put a 16:9 image at `public/projects/<filename>.jpg`, or set `image` in the frontmatter. Files starting with `_` are drafts.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Where things are
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| What | Where |
+| --- | --- |
+| Experience, skills, leadership | `src/components/dom/AboutSection.tsx` |
+| Email, GitHub, LinkedIn, job title | `src/lib/site.ts` |
+| Ink colours for each section | `routeConfigs` in `src/components/canvas/Suminagashi.tsx` |
+| Shared styles (`plate`, `label`) | `src/app/globals.css` |
 
-## Deploy on Vercel
+## Deploy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+On Vercel, link previews and the sitemap use the project's production address. Set `NEXT_PUBLIC_SITE_URL` if you use a custom domain.
