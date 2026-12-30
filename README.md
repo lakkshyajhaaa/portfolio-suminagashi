@@ -40,3 +40,10 @@ The first paragraph becomes the summary on the homepage and in link previews. Pu
 ## Deploy
 
 On Vercel, link previews and the sitemap use the project's production address. Set `NEXT_PUBLIC_SITE_URL` if you use a custom domain.
+
+For Cloudflare, build a static copy into `out/` and upload it (settings are in `wrangler.jsonc`):
+
+```bash
+STATIC_EXPORT=1 NEXT_PUBLIC_SITE_URL=https://your-address npx next build
+npx wrangler deploy
+```

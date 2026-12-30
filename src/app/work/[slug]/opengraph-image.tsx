@@ -2,6 +2,7 @@ import { ogCard, ogSize } from "@/lib/ogCard";
 import { getProjects } from "@/lib/projects";
 import { site } from "@/lib/site";
 
+export const dynamic = "force-static";
 export const alt = "Project preview";
 export const size = ogSize;
 export const contentType = "image/png";
