@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
-import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
+import type { HandLandmarker } from "@mediapipe/tasks-vision";
 
 interface HandTrackingContextType {
   isCameraActive: boolean;
@@ -459,8 +459,10 @@ export const HandTrackingProvider = ({ children }: { children: React.ReactNode }
     setIsLoading(true);
     setError(null);
     try {
+      // Loaded on demand: most visitors never turn gesture control on
+      const { FilesetResolver, HandLandmarker } = await import("@mediapipe/tasks-vision");
       const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm"
       );
 
       const handLandmarker = await HandLandmarker.createFromOptions(vision, {
@@ -524,6 +526,12 @@ export const HandTrackingProvider = ({ children }: { children: React.ReactNode }
       setError("Camera access denied or unavailable.");
       setIsCameraActive(false);
       setIsLoading(false);
+      try {
+        // Don't ask for the camera again on every visit after a refusal
+        localStorage.setItem("suminagashi_camera", "false");
+      } catch {
+        // ignore storage errors
+      }
     }
   }, [predict]);
 

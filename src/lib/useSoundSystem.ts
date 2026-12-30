@@ -1,49 +1,81 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Howl } from "howler";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import type { Howl } from "howler";
 
-export function useSoundSystem(transitionState: string) {
-  const [isMuted, setIsMuted] = useState(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("suminagashi_audio");
-      if (stored !== null) return stored === "true";
+const STORAGE_KEY = "suminagashi_audio";
+const listeners = new Set<() => void>();
+// Used when storage is unavailable, so the button still works for this visit
+let muted: boolean | null = null;
+
+function readMuted() {
+  if (muted === null) {
+    try {
+      muted = localStorage.getItem(STORAGE_KEY) !== "false";
+    } catch {
+      muted = true;
     }
-    return true; // Muted by default
-  });
+  }
+  return muted;
+}
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("suminagashi_audio", String(isMuted));
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useSoundSystem() {
+  const isMuted = useSyncExternalStore(subscribe, readMuted, () => true);
+  const track = useRef<Howl | null>(null);
+
+  const setIsMuted = useCallback((next: boolean) => {
+    muted = next;
+    try {
+      localStorage.setItem(STORAGE_KEY, String(next));
+    } catch {
+      // ignore storage errors
     }
-  }, [isMuted]);
-
-  const ambientTrack = useRef<Howl | null>(null);
-
-  useEffect(() => {
-    // Initialize the ambient vinyl track
-    ambientTrack.current = new Howl({
-      src: ["/sound/gigidelaromusic-deep-calm-texture-short-450960.mp3"],
-      loop: true,
-      volume: 0.5,
-    });
-
-    return () => {
-      ambientTrack.current?.unload();
-    };
+    listeners.forEach((listener) => listener());
   }, []);
 
-  // Control playback based on the vinyl player's state
+  // The 1.5 MB track is only downloaded once someone turns audio on
   useEffect(() => {
     if (isMuted) {
-      ambientTrack.current?.pause();
-    } else {
-      if (ambientTrack.current && !ambientTrack.current.playing()) {
-        ambientTrack.current.play();
-        ambientTrack.current.fade(0, 0.5, 1000); // Smooth 1-second fade in when dropping the needle
-      }
+      track.current?.pause();
+      return;
     }
+
+    let cancelled = false;
+    (async () => {
+      if (!track.current) {
+        const { Howl } = await import("howler");
+        if (cancelled) return;
+        track.current = new Howl({
+          src: ["/sound/gigidelaromusic-deep-calm-texture-short-450960.mp3"],
+          loop: true,
+          volume: 0.5,
+        });
+      }
+      if (!track.current.playing()) {
+        track.current.play();
+        track.current.fade(0, 0.5, 1000);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [isMuted]);
+
+  useEffect(
+    () => () => {
+      track.current?.unload();
+      track.current = null;
+    },
+    []
+  );
 
   return { isMuted, setIsMuted };
 }

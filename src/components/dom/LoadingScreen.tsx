@@ -393,7 +393,7 @@ export default function LoadingScreen() {
     closeOverlay();
   }, [setCustomShape, closeOverlay]);
 
-  // Keyboard shortcuts: Ctrl/Cmd+Z for undo, Escape to skip
+  // Keyboard shortcuts: Ctrl/Cmd+Z for undo, Escape to close without losing the current cursor
   useEffect(() => {
     if (!isVisible) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -404,13 +404,13 @@ export default function LoadingScreen() {
         if (isHelpOpen) {
           setIsHelpOpen(false);
         } else {
-          handleSkip();
+          closeOverlay();
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isVisible, isHelpOpen, handleUndo, handleSkip]);
+  }, [isVisible, isHelpOpen, handleUndo, closeOverlay]);
 
   const tools: { id: Tool; label: string; glyph: string }[] = [
     { id: "brush", label: "Brush", glyph: "✎" },
@@ -426,6 +426,9 @@ export default function LoadingScreen() {
       {isVisible && (
         <motion.div
           key="ms-paint-start"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Draw a custom cursor"
           initial={{ opacity: 1 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 0.98 }}
@@ -454,16 +457,18 @@ export default function LoadingScreen() {
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={handleSkip}
-                  title="Minimize / Skip"
+                  onClick={closeOverlay}
+                  title="Close"
+                  aria-label="Close"
                   className="w-4 h-3.5 bg-[#c0c0c0] text-black text-[10px] leading-none flex items-center justify-center font-bold border-t border-l border-white border-r border-b border-r-[#404040] border-b-[#404040] active:border-t-[#404040] active:border-l-[#404040]"
                 >
                   _
                 </button>
                 <button
                   type="button"
-                  onClick={handleSkip}
-                  title="Close & Skip"
+                  onClick={closeOverlay}
+                  title="Close"
+                  aria-label="Close"
                   className="w-4 h-3.5 bg-[#c0c0c0] text-black text-[10px] leading-none flex items-center justify-center font-bold border-t border-l border-white border-r border-b border-r-[#404040] border-b-[#404040] active:border-t-[#404040] active:border-l-[#404040]"
                 >
                   ×

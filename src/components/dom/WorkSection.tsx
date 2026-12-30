@@ -1,93 +1,71 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import type { ProjectSummary } from "@/lib/projects";
 
-interface ProjectItem {
-  id: string;
-  slug: string;
-  name: string;
-  type: string;
-  status: string;
-  image?: string;
-}
-
-export default function WorkSection() {
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [hoveredProject, setHoveredProject] = useState<ProjectItem | null>(null);
-
-  useEffect(() => {
-    fetch("/api/projects")
-      .then((res) => res.json())
-      .then((data) => setProjects(data))
-      .catch((err) => console.error("Failed to load projects", err));
-  }, []);
+export default function WorkSection({ projects }: { projects: ProjectSummary[] }) {
+  // The last project pointed at stays on show, so the preview is never an empty gap
+  const [activeSlug, setActiveSlug] = useState(projects[0]?.slug);
 
   return (
     <section
       id="work"
-      className="relative flex min-h-[130dvh] w-full flex-col md:flex-row justify-between gap-12 px-6 py-24 md:p-24 md:px-32 bg-transparent"
+      className="relative flex w-full flex-col justify-between gap-12 px-6 py-24 md:p-24 md:px-32 lg:flex-row dimmed"
     >
-      {/* Sticky Brutalist Directory Header + Image-Only Hover Preview */}
-      <div className="flex flex-col pointer-events-auto md:sticky md:top-24 md:self-start shrink-0 md:w-[340px] lg:w-[400px]">
-        <div className="flex flex-col mix-blend-difference">
-          <span className="font-sans text-[10px] tracking-[0.4em] font-bold text-white uppercase z-10">
-            WORK // SELECTED PROJECTS
-          </span>
-          <h2 className="font-sans text-[3.5rem] md:text-[6rem] tracking-[-0.05em] font-bold text-white leading-[0.8] mt-4 z-10">
-            INDEX.
-          </h2>
-        </div>
+      <div className="shrink-0 lg:sticky lg:top-24 lg:w-[340px] lg:self-start xl:w-[440px]">
+        <h2 className="font-sans text-[3.5rem] md:text-[6rem] tracking-[-0.05em] font-bold text-white leading-[0.8] whitespace-nowrap">
+          WORK.
+        </h2>
 
-        {/* Pure Image Preview on Hover */}
-        <div className="hidden md:block mt-10 aspect-[16/10] w-full">
-          <AnimatePresence mode="wait">
-            {hoveredProject && (
-              <motion.div
-                key={hoveredProject.id}
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                className="w-full h-full overflow-hidden border border-white/20 bg-black/50 shadow-2xl pointer-events-none"
-              >
-                <img
-                  src={hoveredProject.image || `/projects/${hoveredProject.slug}.jpg`}
-                  alt={hoveredProject.name}
-                  className="w-full h-full object-cover"
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
+        {/* Decorative: every project's image is also on its own page */}
+        <div aria-hidden="true" className="relative mt-10 hidden aspect-[16/9] w-full overflow-hidden lg:block">
+          {projects.map((project) => (
+            <Image
+              key={project.slug}
+              src={project.image}
+              alt=""
+              fill
+              sizes="440px"
+              loading={project === projects[0] ? "eager" : "lazy"}
+              className={`object-cover transition-opacity duration-300 ${
+                project.slug === activeSlug ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          ))}
         </div>
       </div>
 
-      {/* Scaled Brutalist Project List (Right Aligned) */}
-      <div className="mt-8 md:mt-24 ml-auto flex flex-col items-end gap-6 md:gap-10 pointer-events-auto w-full md:max-w-[55vw] pb-24">
+      <ul className="flex w-full flex-col gap-16 lg:mt-24 lg:max-w-[52vw] lg:items-end lg:gap-14">
         {projects.map((project) => (
-          <Link
-            key={project.id}
-            href={`/work/${project.slug}`}
-            onMouseEnter={() => setHoveredProject(project)}
-            onMouseLeave={() => setHoveredProject(null)}
-            onFocus={() => setHoveredProject(project)}
-            onBlur={() => setHoveredProject(null)}
-            className="flex flex-col items-end group cursor-pointer"
-          >
-            <div className="flex flex-col md:flex-row items-end md:items-baseline gap-1 md:gap-6">
-              <span className="font-sans text-[8px] md:text-[10px] tracking-widest text-white font-bold mb-1 md:mb-3 opacity-65 group-hover:opacity-100 transition-all duration-500 group-hover:-translate-x-2 md:group-hover:-translate-x-6 drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)]">
-                {project.id} // {project.type} // {project.status}
+          <li key={project.slug} className="w-full lg:w-auto">
+            <Link
+              href={`/work/${project.slug}`}
+              onMouseEnter={() => setActiveSlug(project.slug)}
+              onFocus={() => setActiveSlug(project.slug)}
+              className="group flex flex-col lg:items-end"
+            >
+              <span className="relative mb-5 block aspect-[16/9] w-full overflow-hidden lg:hidden">
+                <Image src={project.image} alt="" fill sizes="(min-width: 1024px) 1px, 100vw" className="object-cover" />
               </span>
-              <h3 className="font-sans text-[6vw] sm:text-[7vw] md:text-[3.25rem] lg:text-[4.25rem] tracking-[-0.05em] font-bold text-white leading-[0.9] mix-blend-difference transition-all duration-500 group-hover:-translate-x-2 md:group-hover:-translate-x-6 whitespace-nowrap">
+
+              {/* No transform or opacity on the wrappers: either would stop the name inverting the ink behind it */}
+              <h3 className="font-sans text-[9.5vw] md:text-[4rem] lg:text-[4.25rem] tracking-[-0.05em] font-bold text-white leading-[0.9] mix-blend-difference whitespace-nowrap transition-transform duration-500 ease-out lg:group-hover:-translate-x-6">
                 {project.name}
               </h3>
-            </div>
-            {/* Subtle underline that expands on hover */}
-            <div className="w-0 h-[2px] bg-white mix-blend-difference group-hover:w-[105%] group-hover:-translate-x-2 md:group-hover:-translate-x-6 transition-all duration-700 ease-out mt-1 md:mt-2" />
-          </Link>
+              <span className="mt-2 block h-[2px] w-0 bg-white mix-blend-difference transition-[width] duration-700 ease-out group-hover:w-full group-focus-visible:w-full" />
+
+              <span className="relative mt-4 flex max-w-lg flex-col gap-1.5 lg:items-end lg:text-right">
+                <span className="label text-white">
+                  {project.number} {project.type}
+                </span>
+                <span className="line-clamp-3 leading-relaxed text-white/90">{project.excerpt}</span>
+              </span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

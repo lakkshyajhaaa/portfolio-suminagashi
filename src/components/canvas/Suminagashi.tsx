@@ -4,7 +4,12 @@ import { useMemo, useRef, useEffect } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { gsap } from "gsap";
+import { useReducedMotion } from "framer-motion";
 import { useHandTracking } from "@/lib/HandTrackingContext";
+
+// Keep colour changes on real time: by default GSAP slows down when frames drop,
+// which leaves slow machines showing the previous section's palette
+gsap.ticker.lagSmoothing(0);
 
 const vertexShader = `
 varying vec2 vUv;
@@ -287,6 +292,7 @@ export default function Suminagashi({ isWebGPU, pathname, transitionState }: { i
   );
 
   const { isCameraActive, getHandPosition } = useHandTracking();
+  const reducedMotion = useReducedMotion();
 
   const parsedStops = useMemo(
     () =>
@@ -351,6 +357,7 @@ export default function Suminagashi({ isWebGPU, pathname, transitionState }: { i
     gsap.to(u.uLineColor.value, { r: target.line.r, g: target.line.g, b: target.line.b, duration: 1.5, ease: "power2.inOut" });
     gsap.to(u.uBehavior, { value: target.behavior, duration: 1.5, ease: "power2.inOut" });
 
+    if (reducedMotion) return;
     gsap.fromTo(
       u.uTransitionPulse,
       { value: 0.0 },
@@ -366,7 +373,7 @@ export default function Suminagashi({ isWebGPU, pathname, transitionState }: { i
 
   useFrame((state) => {
     if (materialRef.current) {
-      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+      materialRef.current.uniforms.uTime.value = reducedMotion ? 0 : state.clock.elapsedTime;
       // Continuously sync resolution to handle window resizes properly
       materialRef.current.uniforms.uResolution.value.set(size.width, size.height);
 
